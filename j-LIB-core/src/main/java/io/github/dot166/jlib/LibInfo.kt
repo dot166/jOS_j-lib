@@ -1,3 +1,3 @@
 package io.github.dot166.jlib
 
-const val jLibVersion: String = "105.0.0"
+const val jLibVersion: String = "105.0.1"
