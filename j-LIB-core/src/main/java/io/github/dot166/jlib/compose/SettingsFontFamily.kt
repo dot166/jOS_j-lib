@@ -14,20 +14,15 @@
  * limitations under the License.
  */
 
-@file:OptIn(ExperimentalTextApi::class)
-
 package io.github.dot166.jlib.compose
 
-import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.DeviceFontFamilyName
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 
 // This is originally from SettingsLibSpa, its license should be preserved
 internal interface SettingsFontFamily {
@@ -53,14 +48,10 @@ internal interface SettingsFontFamily {
 
 // This is originally from SettingsLibSpa, its license should be preserved
 private fun Context.getSettingsFontFamily() = object : SettingsFontFamily {
-    override val brand = getFontFamily(
-        configFontFamilyNormal = "config_headlineFontFamily",
-        configFontFamilyMedium = "config_headlineFontFamilyMedium",
-    )
-    override val plain = getFontFamily(
-        configFontFamilyNormal = "config_bodyFontFamily",
-        configFontFamilyMedium = "config_bodyFontFamilyMedium",
-    )
+    // use default as brand and plain, as that was always the fallback anyway and this fixes a bug
+    // as the old font config broke when you used a font weight other than Normal or Medium
+    override val brand = FontFamily.Default
+    override val plain = FontFamily.Default
     override val displayLargeEmphasized = fontFamily("variable-display-large-emphasized")
     override val displayMediumEmphasized = fontFamily("variable-display-medium-emphasized")
     override val displaySmallEmphasized = fontFamily("variable-display-small-emphasized")
@@ -79,27 +70,6 @@ private fun Context.getSettingsFontFamily() = object : SettingsFontFamily {
 
     private fun fontFamily(name: String): FontFamily =
         FontFamily(Font(DeviceFontFamilyName(name)))
-}
-
-// This is originally from SettingsLibSpa, its license should be preserved
-private fun Context.getFontFamily(
-    configFontFamilyNormal: String,
-    configFontFamilyMedium: String,
-): FontFamily {
-    val fontFamilyNormal = getAndroidConfig(configFontFamilyNormal)
-    val fontFamilyMedium = getAndroidConfig(configFontFamilyMedium)
-    if (fontFamilyNormal.isEmpty() || fontFamilyMedium.isEmpty()) return FontFamily.Default
-    return FontFamily(
-        Font(DeviceFontFamilyName(fontFamilyNormal), FontWeight.Normal),
-        Font(DeviceFontFamilyName(fontFamilyMedium), FontWeight.Medium),
-    )
-}
-
-// This is originally from SettingsLibSpa, its license should be preserved
-private fun Context.getAndroidConfig(configName: String): String {
-    @SuppressLint("DiscouragedApi")
-    val configId = resources.getIdentifier(configName, "string", "android")
-    return resources.getString(configId)
 }
 
 // This is originally from SettingsLibSpa, its license should be preserved
