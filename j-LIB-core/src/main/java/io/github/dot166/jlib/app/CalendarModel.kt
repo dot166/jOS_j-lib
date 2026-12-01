@@ -7,11 +7,17 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
 import android.text.format.DateUtils
+import androidx.core.database.getLongOrNull
+import androidx.core.database.getStringOrNull
+import io.github.dot166.jlib.utils.TimeUtils
+import io.github.dot166.jlib.utils.TimeUtils.isAllDay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.min
 
 class CalendarModel(val ctx: Context, val config: Config = Config()) {
@@ -28,7 +34,7 @@ class CalendarModel(val ctx: Context, val config: Config = Config()) {
         }
     }
 
-    data class Event(val id: Long, val title: String, val start: Long, val end: Long, val allDay: Boolean)
+    data class Event(val id: Long, val title: String, val start: Instant, val end: Instant, val location: String?, val allDay: Boolean)
 
     data class Config(val start: StartPoint = StartPoint.NOW, val end: EndPoint = EndPoint.NEXT_WEEK, val maxDays: Int = 5) {
         enum class StartPoint {
@@ -58,11 +64,14 @@ class CalendarModel(val ctx: Context, val config: Config = Config()) {
             }
             .build()
         val projection = arrayOf<String?>(
-            CalendarContract.Calendars._ID,
+            CalendarContract.Instances.EVENT_ID,
             CalendarContract.Instances.TITLE,
-            CalendarContract.Instances.BEGIN,
-            CalendarContract.Instances.END,
-            CalendarContract.Instances.ALL_DAY
+            CalendarContract.Instances.DTSTART,
+            CalendarContract.Instances.DTEND,
+            CalendarContract.Instances.DURATION,
+            CalendarContract.Instances.EVENT_LOCATION,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.LAST_DATE
         )
         val selection =
             CalendarContract.Instances.VISIBLE + " = 1 AND " +
@@ -83,10 +92,35 @@ class CalendarModel(val ctx: Context, val config: Config = Config()) {
                 c.moveToPosition(i)
                 val id = c.getLong(0)
                 val title = c.getString(1)
-                val start = c.getLong(2)
-                val end = c.getLong(3)
-                val allDay = c.getInt(4) != 0
-                list.add(Event(id, title, start, end, allDay))
+                val startTime = Instant.ofEpochMilli(c.getLong(2))
+                var endTime = c.getLongOrNull(3)?.let { end ->
+                    Instant.ofEpochMilli(end)
+                }
+                //Duration is used for events which are recurring rather than one off, in RFC format
+                val duration = c.getStringOrNull(4)?.let {
+                    TimeUtils.RFC2245Duration().apply { parse(it) }.millis
+                }
+                if (duration != null && endTime == null) {
+                    endTime = startTime.plusMillis(duration)
+                }
+                //If the duration is still not set, fall back to the unreliable LAST_DATE field
+                val lastDate = c.getLongOrNull(7)
+                if (lastDate != null && endTime == null) {
+                    endTime = Instant.ofEpochMilli(lastDate)
+                }
+                if (endTime == null) continue
+                //All day flag isn't always accurate, so we need to check the times too
+                val isAllDay = c.getInt(6) == 1 || isAllDay(startTime, endTime)
+                // All-day events are stored as midnight UTC, but should be midnight local
+                val finalStartTime = if (isAllDay) {
+                    startTime.atZone(ZoneOffset.UTC).toLocalDate()
+                        .atStartOfDay(ZoneId.systemDefault()).toInstant()
+                } else startTime
+                val finalEndTime = if (isAllDay) {
+                    endTime.atZone(ZoneOffset.UTC).toLocalDate()
+                        .atStartOfDay(ZoneId.systemDefault()).toInstant()
+                } else endTime
+                list.add(Event(id, title, finalStartTime, finalEndTime, c.getStringOrNull(5), isAllDay))
             }
         }
         return list
