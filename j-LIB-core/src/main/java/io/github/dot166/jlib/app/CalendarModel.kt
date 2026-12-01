@@ -76,9 +76,7 @@ class CalendarModel(val ctx: Context, val config: Config = Config()) {
         val selection =
             CalendarContract.Instances.VISIBLE + " = 1 AND " +
                     CalendarContract.Instances.SELF_ATTENDEE_STATUS + " != " +
-                    CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED + " AND " +
-                    CalendarContract.Instances.STATUS + " != " +
-                    CalendarContract.Events.STATUS_CANCELED
+                    CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED
         val sortOrder = CalendarContract.Instances.BEGIN + " ASC"
         val c: Cursor? = ctx.contentResolver.query(
             uri,
