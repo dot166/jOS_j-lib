@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.google.android.gsa.overlay.controllers.OverlayController
+import io.github.dot166.jlib.app.ComposeDreamService
 
 @Composable
 fun JLibAppTheme(
@@ -38,6 +39,9 @@ fun JLibAppTheme(
             val window = if (view.context is OverlayController) {
                 // assume -1
                 (view.context as OverlayController).window!!
+            } else if (view.context is ComposeDreamService) {
+                // assume screensaver
+                (view.context as ComposeDreamService).window
             } else {
                 (view.context as Activity).window
             }
